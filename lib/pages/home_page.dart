@@ -172,8 +172,17 @@ class _HomePageState extends State<HomePage> {
       key: ValueKey('inbox_slidable_${task.id}'),
       endActionPane: ActionPane(
         motion: const ScrollMotion(),
-        extentRatio: 0.2,
+        extentRatio: 0.4,
         children: [
+          SlidableAction(
+            onPressed: (ctx) {
+              showTaskBottomSheet(context, copyFromTask: task);
+            },
+            backgroundColor: Colors.teal.shade400,
+            foregroundColor: Colors.white,
+            icon: Icons.copy,
+            label: '复制',
+          ),
           SlidableAction(
             onPressed: (ctx) {
               final removed = taskData.deleteTaskWithSnapshot(task.id);
@@ -182,6 +191,7 @@ class _HomePageState extends State<HomePage> {
             backgroundColor: Colors.red.shade400,
             foregroundColor: Colors.white,
             icon: Icons.delete,
+            label: '删除',
           ),
         ],
       ),
@@ -1071,7 +1081,7 @@ class _HomePageState extends State<HomePage> {
       key: ValueKey('slidable_${task.id}'),
       endActionPane: ActionPane(
         motion: const ScrollMotion(),
-        extentRatio: 0.6,
+        extentRatio: 0.78,
         children: [
           SlidableAction(
             onPressed: (context) async {
@@ -1102,6 +1112,15 @@ class _HomePageState extends State<HomePage> {
             foregroundColor: Colors.white,
             icon: Icons.vertical_align_bottom,
             label: '置底',
+          ),
+          SlidableAction(
+            onPressed: (ctx) {
+              showTaskBottomSheet(context, copyFromTask: task);
+            },
+            backgroundColor: Colors.teal.shade400,
+            foregroundColor: Colors.white,
+            icon: Icons.copy,
+            label: '复制',
           ),
           SlidableAction(
             onPressed: (ctx) async {

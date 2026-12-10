@@ -32,12 +32,14 @@ class _RawTimelineNode {
   final Task? task;
   final ChainEvent? event;
   final DateTime timestamp;
+  final int order;
 
   _RawTimelineNode({
     required this.type,
     this.task,
     this.event,
     required this.timestamp,
+    required this.order,
   });
 }
 
@@ -185,6 +187,7 @@ class _ChainPageState extends State<ChainPage> {
   List<_ChainPageItem> _buildTimelineItems() {
     final isAll = selectedChainId == '__all__';
     final List<_RawTimelineNode> rawNodes = [];
+    int order = 0;
 
     // 1. 收集已完成 / 已中断的待办
     for (final t in taskData.allTasks) {
@@ -196,12 +199,14 @@ class _ChainPageState extends State<ChainPage> {
           type: _ChainEntryType.failedTask,
           task: t,
           timestamp: t.failDate ?? t.date ?? DateTime(2000),
+          order: order++,
         ));
       } else if (t.isDone) {
         rawNodes.add(_RawTimelineNode(
           type: _ChainEntryType.doneTask,
           task: t,
           timestamp: t.doneDate ?? t.date ?? DateTime(2000),
+          order: order++,
         ));
       }
     }
@@ -214,34 +219,38 @@ class _ChainPageState extends State<ChainPage> {
             type: _ChainEntryType.overdueBreak,
             event: e,
             timestamp: e.timestamp,
+            order: order++,
           ));
         }
       } else if (e.type == 'archive') {
         if (isAll) {
-          // 全部界面仅响应全局结束事件
           if (e.chainId == null) {
             rawNodes.add(_RawTimelineNode(
               type: _ChainEntryType.archive,
               event: e,
               timestamp: e.timestamp,
+              order: order++,
             ));
           }
         } else {
-          // 单独链界面同时响应本链结束事件与全局结束事件
           if (e.chainId == selectedChainId || e.chainId == null) {
             rawNodes.add(_RawTimelineNode(
               type: _ChainEntryType.archive,
               event: e,
               timestamp: e.timestamp,
+              order: order++,
             ));
           }
         }
       }
     }
 
-    rawNodes.sort((a, b) => a.timestamp.compareTo(b.timestamp));
+    // 正序排列以计算正确的 #1, #2... 环数与归档分段长度
+    rawNodes.sort((a, b) {
+      final cmp = a.timestamp.compareTo(b.timestamp);
+      return cmp != 0 ? cmp : a.order.compareTo(b.order);
+    });
 
-    // 3. 顺序计算 # 编号与分段长度
     final List<_ChainPageItem> result = [];
     int counter = 1;
     int segmentCount = 0;
@@ -289,7 +298,8 @@ class _ChainPageState extends State<ChainPage> {
       }
     }
 
-    return result;
+    // 倒序输出：最新记录与最新日期排在最上方
+    return result.reversed.toList();
   }
 
   @override
@@ -373,7 +383,7 @@ class _ChainPageState extends State<ChainPage> {
               ),
               const Divider(height: 1),
 
-              // 主体列表
+              // 主体列表（最新在最上面）
               Expanded(
                 child: chainItems.isEmpty
                     ? Center(

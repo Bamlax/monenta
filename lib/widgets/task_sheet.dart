@@ -334,31 +334,34 @@ Widget buildCompactAddButton({required String label, required VoidCallback onTap
 void showTaskBottomSheet(
   BuildContext context, {
   Task? existingTask,
+  Task? copyFromTask, // 传入副本模板时，预填全部内容并以“新建”保存
   DateTime? defaultDate,
   String? defaultList,
   List<String>? defaultTags,
   String? defaultTimeBucket,
 }) {
-  final TextEditingController titleController = TextEditingController(text: existingTask?.title ?? '');
-  final TextEditingController descController = TextEditingController(text: existingTask?.description ?? '');
+  final sourceTask = existingTask ?? copyFromTask;
+
+  final TextEditingController titleController = TextEditingController(text: sourceTask?.title ?? '');
+  final TextEditingController descController = TextEditingController(text: sourceTask?.description ?? '');
   final FocusNode titleFocusNode = FocusNode();
 
-  DateTime? taskDate = existingTask != null ? existingTask.date : defaultDate;
-  TimeOfDay? selectedTime = existingTask?.time;
-  bool addToCalendar = existingTask?.addToCalendar ?? false;
-  bool isEvent = existingTask?.isEvent ?? false;
-  String? selectedList = existingTask?.listName ?? defaultList;
-  List<String> selectedTags = existingTask?.tags.toList() ?? defaultTags ?? [];
+  DateTime? taskDate = sourceTask != null ? sourceTask.date : defaultDate;
+  TimeOfDay? selectedTime = sourceTask?.time;
+  bool addToCalendar = sourceTask?.addToCalendar ?? false;
+  bool isEvent = sourceTask?.isEvent ?? false;
+  String? selectedList = sourceTask?.listName ?? defaultList;
+  List<String> selectedTags = sourceTask?.tags.toList() ?? defaultTags ?? [];
   RepeatConfig? currentRepeat;
 
-  String? selectedBucket = existingTask?.timeBucket ?? defaultTimeBucket;
-  String? selectedChainId = existingTask?.chainId;
+  String? selectedBucket = sourceTask?.timeBucket ?? defaultTimeBucket;
+  String? selectedChainId = sourceTask?.chainId;
 
-  String timerMode = existingTask?.timerMode ?? taskData.defaultTimerMode;
-  int countdownMinutes = existingTask?.countdownMinutes ?? taskData.defaultCountdownMinutes;
-  int prepMinutes = existingTask?.prepMinutes ?? taskData.defaultPrepMinutes;
-  bool allowPause = existingTask?.allowPause ?? taskData.defaultAllowPause;
-  int pauseLimitMinutes = existingTask?.pauseLimitMinutes ?? taskData.defaultPauseLimitMinutes;
+  String timerMode = sourceTask?.timerMode ?? taskData.defaultTimerMode;
+  int countdownMinutes = sourceTask?.countdownMinutes ?? taskData.defaultCountdownMinutes;
+  int prepMinutes = sourceTask?.prepMinutes ?? taskData.defaultPrepMinutes;
+  bool allowPause = sourceTask?.allowPause ?? taskData.defaultAllowPause;
+  int pauseLimitMinutes = sourceTask?.pauseLimitMinutes ?? taskData.defaultPauseLimitMinutes;
 
   bool skipOverdue = false;
 
@@ -767,11 +770,11 @@ void showTaskBottomSheet(
                 ),
                 const SizedBox(height: 10),
 
-                // 准备做什么输入窗口（新建时自动聚焦，实时联想历史项目关键词）
+                // 准备做什么输入窗口 + 历史项目关键词自动联想
                 TextField(
                   controller: titleController,
                   focusNode: titleFocusNode,
-                  autofocus: existingTask == null,
+                  autofocus: existingTask == null && copyFromTask == null,
                   decoration: InputDecoration(
                     hintText: isEvent ? '会发生什么事？' : '准备做什么？',
                     border: InputBorder.none,

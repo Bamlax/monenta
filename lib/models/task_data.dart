@@ -77,13 +77,43 @@ class TaskChain {
       );
 }
 
+class LongestChainRecord {
+  final String chainId;
+  final String chainName;
+  final int maxLength;
+  final String? archiveName;
+  final bool isOngoing;
+
+  LongestChainRecord({
+    required this.chainId,
+    required this.chainName,
+    required this.maxLength,
+    this.archiveName,
+    this.isOngoing = false,
+  });
+}
+
+class _ChainCalcNode {
+  final String type; // 'done' | 'break' | 'archive'
+  final DateTime timestamp;
+  final int order;
+  final String? archiveName;
+
+  _ChainCalcNode({
+    required this.type,
+    required this.timestamp,
+    required this.order,
+    this.archiveName,
+  });
+}
+
 class ChainEvent {
   String id;
-  String? chainId; // null 表示针对“全部”链的事件
+  String? chainId;
   String type; // 'overdue_break' | 'archive'
   DateTime timestamp;
-  String title; // overdue_break: 任务名；archive: 链命名
-  String? reason; // overdue_break: 中断原因（可长按修改）
+  String title;
+  String? reason;
   String? taskId;
 
   ChainEvent({
@@ -454,7 +484,104 @@ class TaskData extends ChangeNotifier {
     saveData();
   }
 
-  // 逾期自动纳入断链开关
+  // 统计每条链的历史最长连续纪录（按最长环数降序）
+  List<LongestChainRecord> get allChainBestRecords {
+    final List<LongestChainRecord> records = [];
+
+    for (final chain in myChains) {
+      final nodes = <_ChainCalcNode>[];
+      int order = 0;
+
+      for (final t in _tasks) {
+        if (t.chainId != chain.id) continue;
+        if (t.isFailed) {
+          nodes.add(_ChainCalcNode(
+            type: 'break',
+            timestamp: t.failDate ?? t.date ?? DateTime(2000),
+            order: order++,
+          ));
+        } else if (t.isDone) {
+          nodes.add(_ChainCalcNode(
+            type: 'done',
+            timestamp: t.doneDate ?? t.date ?? DateTime(2000),
+            order: order++,
+          ));
+        }
+      }
+
+      for (final e in chainEvents) {
+        if (e.type == 'overdue_break' && e.chainId == chain.id) {
+          nodes.add(_ChainCalcNode(
+            type: 'break',
+            timestamp: e.timestamp,
+            order: order++,
+          ));
+        } else if (e.type == 'archive' && (e.chainId == chain.id || e.chainId == null)) {
+          nodes.add(_ChainCalcNode(
+            type: 'archive',
+            timestamp: e.timestamp,
+            order: order++,
+            archiveName: e.title,
+          ));
+        }
+      }
+
+      nodes.sort((a, b) {
+        final cmp = a.timestamp.compareTo(b.timestamp);
+        return cmp != 0 ? cmp : a.order.compareTo(b.order);
+      });
+
+      int currentLen = 0;
+      int bestLen = 0;
+      String? bestArchiveName;
+      bool bestIsOngoing = false;
+
+      for (final node in nodes) {
+        if (node.type == 'done') {
+          currentLen++;
+          if (currentLen >= bestLen) {
+            bestLen = currentLen;
+            bestArchiveName = null;
+            bestIsOngoing = true;
+          }
+        } else if (node.type == 'archive') {
+          if (currentLen > 0 && currentLen >= bestLen) {
+            bestLen = currentLen;
+            bestArchiveName = node.archiveName;
+            bestIsOngoing = false;
+          }
+          currentLen = 0;
+        } else {
+          if (currentLen > 0 && currentLen >= bestLen) {
+            bestLen = currentLen;
+            bestArchiveName = null;
+            bestIsOngoing = false;
+          }
+          currentLen = 0;
+        }
+      }
+
+      if (bestLen > 0) {
+        records.add(LongestChainRecord(
+          chainId: chain.id,
+          chainName: chain.name,
+          maxLength: bestLen,
+          archiveName: bestArchiveName,
+          isOngoing: bestIsOngoing,
+        ));
+      }
+    }
+
+    records.sort((a, b) => b.maxLength.compareTo(a.maxLength));
+    return records;
+  }
+
+  // 全局历史最长链纪录
+  LongestChainRecord? get longestChainRecord {
+    final all = allChainBestRecords;
+    return all.isNotEmpty ? all.first : null;
+  }
+
   void toggleAutoBreakChainOnOverdue(bool enable) {
     if (autoBreakChainOnOverdue == enable) return;
     autoBreakChainOnOverdue = enable;
@@ -464,7 +591,6 @@ class TaskData extends ChangeNotifier {
     notifyListeners();
   }
 
-  // 扫描已过日期但未完成的链任务并自动记录逾期断链
   void checkOverdueChainBreaks({bool notify = true}) {
     if (!autoBreakChainOnOverdue) return;
 
@@ -504,7 +630,6 @@ class TaskData extends ChangeNotifier {
     }
   }
 
-  // 当待办发生逾期改期时，若开启了开关则在链上记录逾期并断链
   void _recordOverdueBreakIfNeeded(Task task) {
     if (!autoBreakChainOnOverdue || task.chainId == null) return;
     chainEvents.add(ChainEvent(
@@ -522,8 +647,6 @@ class TaskData extends ChangeNotifier {
     }
   }
 
-  // 结束当前链（命名归档并从 1 重新开始）
-  // chainId == null 代表在“全部”界面结束全部链进度；否则结束指定单独链进度
   void endCurrentChain({required String name, String? chainId}) {
     final trimmed = name.trim().isEmpty ? '已结束的链' : name.trim();
     chainEvents.add(ChainEvent(
@@ -547,7 +670,6 @@ class TaskData extends ChangeNotifier {
     notifyListeners();
   }
 
-  // 修改手动标记未完成任务的断链原因
   void updateTaskFailRemark(String taskId, String newRemark) {
     final idx = _tasks.indexWhere((t) => t.id == taskId);
     if (idx == -1) return;
@@ -555,7 +677,6 @@ class TaskData extends ChangeNotifier {
     notifyListeners();
   }
 
-  // 修改逾期断链记录的原因
   void updateChainEventReason(String eventId, String newReason) {
     final idx = chainEvents.indexWhere((e) => e.id == eventId);
     if (idx == -1) return;
@@ -563,7 +684,6 @@ class TaskData extends ChangeNotifier {
     notifyListeners();
   }
 
-  // 修改归档链的名称
   void renameChainEvent(String eventId, String newTitle) {
     if (newTitle.trim().isEmpty) return;
     final idx = chainEvents.indexWhere((e) => e.id == eventId);

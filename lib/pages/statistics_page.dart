@@ -107,6 +107,9 @@ class _StatisticsPageState extends State<StatisticsPage> {
             focusDurationText = '$mins分钟';
           }
 
+          final longestChain = taskData.longestChainRecord;
+          final allBestChains = taskData.allChainBestRecords;
+
           return SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: Column(
@@ -143,7 +146,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
                 ),
                 const SizedBox(height: 30),
 
-                // 2. 链的长度统计（放在事件完成率和清单分布的上方）
+                // 2. 当前链的长度统计
                 _buildSectionTitle('链的长度'),
                 const SizedBox(height: 14),
                 if (taskData.myChains.isEmpty)
@@ -194,7 +197,126 @@ class _StatisticsPageState extends State<StatisticsPage> {
                   ),
                 const SizedBox(height: 30),
 
-                // 3. 事件完成率与清单分布
+                // 3. 最长的链统计
+                _buildSectionTitle('最长的链'),
+                const SizedBox(height: 14),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF9FBFC),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.grey.shade200),
+                  ),
+                  child: longestChain == null
+                      ? const Center(
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(vertical: 8),
+                            child: Text('暂无已完成的链记录', style: TextStyle(color: Colors.grey, fontSize: 13)),
+                          ),
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: Colors.lightBlue.shade50,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    '${longestChain.maxLength} 环',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.lightBlue.shade800,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        longestChain.chainName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.black87,
+                                        ),
+                                      ),
+                                      if (longestChain.archiveName != null) ...[
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '归档：${longestChain.archiveName}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 11, color: Colors.grey),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: longestChain.isOngoing ? Colors.lightBlue.shade50 : Colors.grey.shade100,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    longestChain.isOngoing ? '延续中' : '历史纪录',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: longestChain.isOngoing ? Colors.lightBlue.shade700 : Colors.grey.shade600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (allBestChains.length > 1) ...[
+                              const SizedBox(height: 12),
+                              Divider(height: 1, color: Colors.grey.shade200),
+                              const SizedBox(height: 10),
+                              ...allBestChains.skip(1).map((item) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 6),
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.link, size: 13, color: Colors.grey),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            item.archiveName != null
+                                                ? '${item.chainName}（${item.archiveName}）'
+                                                : item.chainName,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(fontSize: 12, color: Colors.black54),
+                                          ),
+                                        ),
+                                        Text(
+                                          '${item.maxLength} 环',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.lightBlue.shade700,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  )),
+                            ],
+                          ],
+                        ),
+                ),
+                const SizedBox(height: 30),
+
+                // 4. 事件完成率与清单分布
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -274,7 +396,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
                 ),
                 const SizedBox(height: 35),
 
-                // 4. 每日完成趋势
+                // 5. 每日完成趋势
                 _buildSectionTitle('每日完成趋势 (共 $doneCount 件)'),
                 const SizedBox(height: 20),
                 SizedBox(
@@ -284,7 +406,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
                 ),
                 const SizedBox(height: 35),
 
-                // 5. 逾期统计指标与清单逾期分布
+                // 6. 逾期统计指标与清单逾期分布
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -543,5 +665,5 @@ class PieChartPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+  bool shouldRepaint(covariant PieChartPainter oldDelegate) => true;
 }

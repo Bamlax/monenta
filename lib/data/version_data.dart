@@ -13,6 +13,15 @@ class VersionRecord {
 // 🔴 所有的版本更新记录存在这里
 const List<VersionRecord> versionHistory = [
     VersionRecord(
+    version: 'v2.3.0',
+    date: '2026-11-25',
+    updates: [
+      '新增：复制功能',
+      '新增：最长链的统计功能',
+      '优化：链的排序显示',
+    ],
+  ),
+    VersionRecord(
     version: 'v2.2.0',
     date: '2026-11-25',
     updates: [
